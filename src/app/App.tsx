@@ -54,6 +54,22 @@ export function App() {
   return <Dashboard data={data} base={base} events={events} />;
 }
 
+/**
+ * Base address for event share links. Inside the prototype viewer (an iframe) use the
+ * address from events.json; on the real site, use wherever the page is being served.
+ */
+function shareBase(fromFile?: string) {
+  const framed = (() => {
+    try {
+      return window.top !== window;
+    } catch {
+      return true;
+    }
+  })();
+  if (framed || !/^https?:$/.test(location.protocol)) return fromFile ?? null;
+  return location.origin + location.pathname;
+}
+
 /** Label a point by the nearest named road, else the nearest place. */
 function namer(base: Basemap | null) {
   const pts: [number, number, string][] = [];
@@ -91,12 +107,15 @@ function namer(base: Basemap | null) {
 function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | null; events: EventsFile }) {
   const now = Date.now();
   const hasDates = data.activities.some((a) => a.date);
-  const [period, setPeriod] = useState<Period>(hasDates ? '30d' : 'all');
+  // Early on, most live activities have no date yet (see sync-strava.mjs), so open on All until dates dominate.
+  const mostlyDated = data.activities.filter((a) => a.date).length >= data.activities.length / 2;
+  const [period, setPeriod] = useState<Period>(hasDates && mostlyDated ? '30d' : 'all');
   const list = useMemo(() => inPeriod(data.activities, period, now), [data, period, now]);
   const t = totals(list);
   const leaders = byAthlete(list);
   const periodLabel = PERIODS.find((p) => p.id === period)!.label;
 
+  const hasRoutes = data.activities.some((a) => a.route && a.route.length > 1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const picked = list.find((a) => a.id === selectedId) ?? null;
   const shown = picked ?? list.find((a) => a.route) ?? list[0] ?? null;
@@ -160,7 +179,7 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
       <Events
         events={events.events}
         clubName={data.club.name}
-        siteUrl={events.siteUrl ?? null}
+        siteUrl={shareBase(events.siteUrl)}
         onShowOnMap={(e) => e.location?.lat != null && toMap({ center: [e.location.lat, e.location.lng!], zoom: 15, showEvents: true })}
       />
 
@@ -168,13 +187,14 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
         <section className="panel card map-card" aria-labelledby="m-title">
           <header className="card-head">
             <h2 id="m-title">Club map</h2>
-            <p className="muted small">Every route this period. Hover to see who, click to trace it.</p>
+            <p className="muted small">{hasRoutes ? 'Every route this period. Hover to see who, click to trace it.' : 'Where upcoming events meet.'}</p>
           </header>
-          <MapView activities={list} base={base} hotspots={hotspots} events={events.events} focus={focus} selectedId={picked?.id ?? null} onSelect={setSelectedId} />
+          <MapView hasRoutes={hasRoutes} home={data.club.home} activities={list} base={base} hotspots={hotspots} events={events.events} focus={focus} selectedId={picked?.id ?? null} onSelect={setSelectedId} />
         </section>
 
         <div className="side">
           {shown && <Selected a={shown} latest={!picked} onClear={picked ? () => setSelectedId(null) : undefined} />}
+          {hasRoutes && (
           <section className="panel card" aria-labelledby="h-title">
             <header className="card-head">
               <h2 id="h-title">Hotspots</h2>
@@ -195,6 +215,7 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
               {!hotspots.length && <li className="muted small">Not enough overlapping routes in this period.</li>}
             </ol>
           </section>
+          )}
         </div>
       </div>
 

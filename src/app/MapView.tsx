@@ -64,15 +64,19 @@ interface Props {
   focus: MapFocus | null;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** False until any activity carries a route (the live club feed has none). */
+  hasRoutes?: boolean;
+  /** Where to look when there is nothing else to frame. */
+  home?: LatLng | null;
 }
 
-export function MapView({ activities, base, hotspots, events, focus, selectedId, onSelect }: Props) {
+export function MapView({ activities, base, hotspots, events, focus, selectedId, onSelect, hasRoutes = true, home = null }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<Mode>('lines');
   const [showHot, setShowHot] = useState(true);
-  const [showEvents, setShowEvents] = useState(false);
+  const [showEvents, setShowEvents] = useState(!hasRoutes);
   const [tip, setTip] = useState<{ x: number; y: number; ids: string[] } | null>(null);
   const placeMarkers = useRef<maplibregl.Marker[]>([]);
 
@@ -383,10 +387,20 @@ export function MapView({ activities, base, hotspots, events, focus, selectedId,
   const fitAllRef = useRef(() => {});
   const fitAll = (fitAllRef.current = () => {
     const m = map.current;
-    if (!m || !mapped.length) return;
+    if (!m) return;
     const b = new maplibregl.LngLatBounds();
     mapped.forEach((a) => a.route!.forEach((p) => b.extend(lngLat(p))));
-    m.fitBounds(b, { padding: 40, duration: 900 });
+    if (!mapped.length) {
+      // No routes: frame the event meeting points, or the club's home patch.
+      const pins = events.filter((e) => e.location?.lat != null && Date.parse(e.end) > Date.now());
+      pins.forEach((e) => b.extend([e.location!.lng!, e.location!.lat!]));
+      if (pins.length < 2 && home) {
+        m.flyTo({ center: pins.length ? b.getCenter() : [home[1], home[0]], zoom: 12, duration: 900 });
+        return;
+      }
+      if (b.isEmpty()) return;
+    }
+    m.fitBounds(b, { padding: mapped.length ? 40 : { top: 90, bottom: 60, left: 150, right: 150 }, maxZoom: 14, duration: 900 });
   });
 
   const tipActs = tip ? tip.ids.map((id) => byId.get(id)!).filter(Boolean) : [];
@@ -395,6 +409,7 @@ export function MapView({ activities, base, hotspots, events, focus, selectedId,
     <div className="mapwrap">
       <div ref={el} className="maplibre" role="region" aria-label={`Map of ${mapped.length} routes. The activities table lists the same data.`} />
       <div className="map-tools glass-lite" role="group" aria-label="Map display">
+        {hasRoutes && (
         <div className="seg seg-sm">
           <button className={mode === 'lines' ? 'on' : undefined} aria-pressed={mode === 'lines'} onClick={() => setMode('lines')}>
             Routes
@@ -403,9 +418,12 @@ export function MapView({ activities, base, hotspots, events, focus, selectedId,
             Heat
           </button>
         </div>
-        <button className={`chip chip-sm${showHot ? ' on' : ''}`} aria-pressed={showHot} onClick={() => setShowHot((v) => !v)}>
-          <i className="swatch hot-swatch" /> Hotspots
-        </button>
+        )}
+        {hasRoutes && (
+          <button className={`chip chip-sm${showHot ? ' on' : ''}`} aria-pressed={showHot} onClick={() => setShowHot((v) => !v)}>
+            <i className="swatch hot-swatch" /> Hotspots
+          </button>
+        )}
         <button className={`chip chip-sm${showEvents ? ' on' : ''}`} aria-pressed={showEvents} onClick={() => setShowEvents((v) => !v)}>
           <i className="swatch ev-swatch" /> Events
         </button>
@@ -431,7 +449,7 @@ export function MapView({ activities, base, hotspots, events, focus, selectedId,
           {tipActs.length > 3 && <div className="tip-more">+{tipActs.length - 3} more</div>}
         </div>
       )}
-      {!mapped.length && <div className="map-note">No routes in this period.</div>}
+      {!mapped.length && <div className="map-note">{hasRoutes ? 'No routes in this period.' : 'Member routes will appear here once members connect Strava.'}</div>}
     </div>
   );
 }

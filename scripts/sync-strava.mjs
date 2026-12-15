@@ -78,8 +78,13 @@ const seen = new Map((prev?.activities ?? []).map((a) => [a.id, a]));
 const now = new Date().toISOString();
 const firstRun = !prev;
 
-const activities = raw.map((a) => {
-  const id = fingerprint(a);
+// Identical activities (same person, name and numbers) get a counter suffix so ids stay unique.
+const dupes = new Map();
+const current = raw.map((a) => {
+  const base = fingerprint(a);
+  const n = dupes.get(base) ?? 0;
+  dupes.set(base, n + 1);
+  const id = n ? `${base}-${n}` : base;
   const old = seen.get(id);
   return {
     id,
@@ -88,7 +93,7 @@ const activities = raw.map((a) => {
     sport: a.sport_type || a.type,
     // First sighting stands in for the start date. On the very first sync we
     // can't know, so dates stay empty until later runs see new activities.
-    date: old?.date ?? (firstRun ? null : now),
+    date: old ? old.date : firstRun ? null : now,
     distance: Math.round(a.distance),
     movingTime: a.moving_time,
     elapsedTime: a.elapsed_time,
@@ -96,6 +101,12 @@ const activities = raw.map((a) => {
     route: old?.route ?? null,
   };
 });
+
+// The club feed only reaches back so far. Keep anything we saw before that has
+// dropped out of it, so all-time totals and milestones keep growing.
+const currentIds = new Set(current.map((a) => a.id));
+const archived = (prev?.activities ?? []).filter((a) => !currentIds.has(a.id));
+const activities = [...current, ...archived];
 
 const data = {
   source: 'strava',
@@ -106,11 +117,12 @@ const data = {
     memberCount: club.member_count,
     sportType: club.sport_type,
     url: `https://www.strava.com/clubs/${club.id}`,
-    home: prev?.club?.home ?? null,
+    // Where the map starts before there are routes: Tonbridge, unless STRAVA_CLUB_HOME="lat,lng" says otherwise.
+    home: process.env.STRAVA_CLUB_HOME ? process.env.STRAVA_CLUB_HOME.split(',').map(Number) : prev?.club?.home ?? [51.195, 0.272],
   },
   activities,
 };
 
 mkdirSync(new URL('../public/data/', import.meta.url), { recursive: true });
 writeFileSync(OUT, JSON.stringify(data));
-console.log(`Synced ${activities.length} activities from "${club.name}".`);
+console.log(`Synced ${current.length} activities from "${club.name}" (${archived.length} older ones kept).`);

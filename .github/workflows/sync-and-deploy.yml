@@ -5,7 +5,7 @@ on:
     - cron: '17 * * * *' # hourly
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, claude/modest-dirac-5ki2ps]
 
 permissions:
   contents: write
@@ -19,6 +19,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Secrets can't be tested in `if:` directly, so expose whether they're set.
+      HAS_STRAVA: ${{ secrets.STRAVA_REFRESH_TOKEN != '' }}
+      HAS_EVENTS: ${{ secrets.EVENTS_CSV_URL != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,20 +30,31 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Work out the site address
+        run: echo "SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_ENV"
       - name: Sync club feed
-        if: ${{ env.HAS_STRAVA == 'true' }}
+        if: env.HAS_STRAVA == 'true'
         env:
-          HAS_STRAVA: ${{ secrets.STRAVA_REFRESH_TOKEN != '' }}
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
         run: npm run sync
+      - name: Sync events from the Google Sheet
+        if: env.HAS_EVENTS == 'true'
+        env:
+          EVENTS_CSV_URL: ${{ secrets.EVENTS_CSV_URL }}
+        run: npm run sync:events
       - name: Commit data (keeps first-seen dates between runs)
+        if: env.HAS_STRAVA == 'true' || env.HAS_EVENTS == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/data/club.json
-          git diff --cached --quiet || (git commit -m "Sync Strava club feed" && git push)
+          git add public/data/club.json public/data/events.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync club data"
+            git pull --rebase --autostash
+            git push
+          fi
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

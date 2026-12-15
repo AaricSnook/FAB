@@ -9,6 +9,8 @@
     "prototype": "npm run build && node scripts/build-prototype.mjs",
     "preview": "vite preview",
     "sync": "node scripts/sync-strava.mjs",
+    "sync:events": "node scripts/sync-events.mjs",
+    "strava:auth": "node scripts/strava-auth.mjs",
     "demo-data": "node scripts/make-demo-data.mjs",
     "ics": "node scripts/build-ics.mjs"
   },
