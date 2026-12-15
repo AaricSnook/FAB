@@ -92,7 +92,7 @@ function makeRoute(meters) {
   return pts.map(([a, b]) => [Number(a.toFixed(5)), Number(b.toFixed(5))]);
 }
 
-const now = new Date('2026-11-18T08:00:00Z');
+const now = new Date('2026-12-15T08:00:00Z');
 const activities = [];
 let id = 1;
 for (let day = 0; day < 75; day++) {

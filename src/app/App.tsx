@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DotMatrix } from '../dot-matrix';
+import { Counter } from './Counter';
+import { Together } from './Together';
 import { ActivityTable } from './ActivityTable';
 import { type Basemap, MapView } from './MapView';
 import { Events } from './Events';
@@ -22,14 +23,13 @@ import {
   km,
   loadClub,
   paceOrSpeed,
-  routeSvg,
   sportGroup,
   sportLabel,
+  routePath,
   totals,
   when,
 } from './lib';
 
-const LED = '#fff1dc';
 
 
 export function App() {
@@ -113,7 +113,9 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
     <div className="page">
       <header className="top">
         <div className="brand">
-          <DotMatrix svg={ICONS.Ride} label="" layout="circle" cols={21} dotSize={1.7} gap={0.7} color={LED} offOpacity={0.12} svgOptions={{ threshold: 0.35 }} />
+          <span className="mark" aria-hidden>
+            fa
+          </span>
           <div>
             <h1>{data.club.name}</h1>
             <p className="muted">
@@ -147,11 +149,13 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
       </section>
 
       <section className="stats" aria-label={`Totals for ${periodLabel}`}>
-        <Stat label="Distance" value={km(t.distance)} unit="km" note={`${t.athletes} of ${data.club.memberCount} athletes active`} />
-        <Stat label="Moving time" value={int(t.time / 3600)} unit="hrs" note={t.count ? `${duration(t.time / t.count)} per activity` : '—'} />
-        <Stat label="Elevation" value={int(t.elevation)} unit="m" note={`${(t.elevation / 8849).toFixed(1)}× Everest`} />
-        <Stat label="Activities" value={int(t.count)} unit="" note={t.count ? `${km(t.distance / t.count)} km average` : '—'} />
+        <Stat label="Distance" value={t.distance / 1000} decimals={1} unit="km" note={`${t.athletes} of ${data.club.memberCount} athletes active`} delay={0} />
+        <Stat label="Moving time" value={Math.round(t.time / 3600)} unit="hrs" note={t.count ? `${duration(t.time / t.count)} per activity` : '—'} delay={90} />
+        <Stat label="Elevation" value={Math.round(t.elevation)} unit="m" note={t.elevation >= 8849 ? `${(t.elevation / 8849).toFixed(1)}× Everest` : `${Math.round((t.elevation / 8849) * 100)}% of an Everest`} delay={180} />
+        <Stat label="Activities" value={t.count} unit="" note={t.count ? `${km(t.distance / t.count)} km average` : '—'} delay={270} />
       </section>
+
+      <Together activities={data.activities} />
 
       <Events
         events={events.events}
@@ -234,36 +238,13 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
   );
 }
 
-function Stat({ label, value, unit, note }: { label: string; value: string; unit: string; note: string }) {
-  // Count up from zero on load, then let the unlit dots fade away so the number stands alone.
-  const decimals = value.split('.')[1]?.length ?? 0;
-  const [shown, setShown] = useState(decimals ? `0.${'0'.repeat(decimals)}` : '0');
-  const [off, setOff] = useState(0.1);
-  useEffect(() => {
-    const t = setTimeout(() => setShown(value), 120);
-    return () => clearTimeout(t);
-  }, [value]);
-  useEffect(() => {
-    let raf = 0;
-    const t = setTimeout(() => {
-      const start = performance.now();
-      const step = (now: number) => {
-        const k = Math.min(1, (now - start) / 600);
-        setOff(Number((0.1 * (1 - k)).toFixed(3)));
-        if (k < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    }, 1450);
-    return () => {
-      clearTimeout(t);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
+function Stat({ label, value, decimals = 0, unit, note, delay }: { label: string; value: number; decimals?: number; unit: string; note: string; delay: number }) {
+  const text = value.toLocaleString('en-GB', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return (
     <div className="panel stat">
       <div className="stat-label">{label}</div>
-      <div className="stat-value">
-        <DotMatrix value={shown} rows={7} dotSize={4} gap={1.6} color={LED} offOpacity={off} glow={0.35} transition="count" duration={1100} live label={`${value} ${unit}`} />
+      <div className="stat-value" role="text" aria-label={`${text} ${unit}`}>
+        <Counter value={value} decimals={decimals} delay={delay} />
         {unit && <span className="unit">{unit}</span>}
       </div>
       <div className="stat-note">{note}</div>
@@ -274,11 +255,17 @@ function Stat({ label, value, unit, note }: { label: string; value: string; unit
 function Selected({ a, latest, onClear }: { a: ClubData['activities'][number]; latest: boolean; onClear?: () => void }) {
   const g = sportGroup(a.sport);
   const colour = groupColor(g);
-  const svg = a.route ? routeSvg(a.route) : ICONS[g];
+  const path = a.route ? routePath(a.route) : null;
   return (
     <section className="panel card selected-card" aria-label="Selected activity" style={{ ['--c' as string]: colour }}>
       <div className="sel-art" style={{ ['--c' as string]: colour }}>
-        <DotMatrix svg={svg} layout="circle" cols={27} dotSize={3.4} gap={1.4} color={colour} offColor="#ffffff" offOpacity={0.07} glow={0.6} transition="flipdot" duration={900} svgOptions={{ threshold: 0.3 }} label={a.route ? `Route shape of ${a.name}` : sportLabel(a.sport)} />
+        {path ? (
+          <svg key={a.id} viewBox="0 0 100 100" className="route-art" role="img" aria-label={`Route shape of ${a.name}`}>
+            <path d={path} pathLength={1} />
+          </svg>
+        ) : (
+          <span key={a.id} className="route-art icon" role="img" aria-label={sportLabel(a.sport)} dangerouslySetInnerHTML={{ __html: ICONS[g] }} />
+        )}
       </div>
       <div className="sel-body">
         <div className="sel-top">

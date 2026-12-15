@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { DotMatrix } from '../dot-matrix';
 import { type ClubEvent, groupColor, km, sportGroup, sportLabel } from './lib';
 
 const TZ = 'Europe/London';
@@ -132,7 +131,7 @@ function EventCard({ e, clubName, siteUrl, icsOk, highlight, onShowOnMap }: { e:
     <article id={`event-${e.id}`} className={`panel event${highlight ? ' hl' : ''}`} style={{ ['--c' as string]: colour }}>
       <div className="event-date" aria-label={longFmt.format(start)}>
         <span className="ev-dow">{dayFmt.format(start)}</span>
-        <DotMatrix value={dateFmt.format(start)} dotSize={3} gap={1.2} color="#fff1dc" offOpacity={0} glow={0.4} transition="flipdot" label={longFmt.format(start)} />
+        <span className="ev-day">{dateFmt.format(start)}</span>
         <span className="ev-mon">{monFmt.format(start)}</span>
       </div>
       <div className="event-body">

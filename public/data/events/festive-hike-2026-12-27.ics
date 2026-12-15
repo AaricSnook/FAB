@@ -5,10 +5,10 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 X-WR-CALNAME:Festive hike to Penshurst
 BEGIN:VEVENT
-UID:festive-hike-2026-12-06@2319889.club
-DTSTAMP:20261118T171039Z
-DTSTART:20261206T100000Z
-DTEND:20261206T140000Z
+UID:festive-hike-2026-12-27@2319889.club
+DTSTAMP:20261215T153002Z
+DTSTART:20261227T100000Z
+DTEND:20261227T140000Z
 SUMMARY:Festive hike to Penshurst · Fairly Average Athletes
 DESCRIPTION:Easy-going walk across the fields to Penshurst Place and back\,
   with a pub lunch. Mud likely.

@@ -184,6 +184,11 @@ export function projector(routes: LatLng[][], w: number, h: number, pad: number)
 }
 
 /** Route as SVG markup (black stroke on transparent), for svgToBitmap. */
+export function routePath(route: LatLng[], size = 100, pad = 10) {
+  const p = projector([route], size, size, pad)!;
+  return route.map((pt, i) => `${i ? 'L' : 'M'}${p(pt).map((n) => n.toFixed(2)).join(' ')}`).join('');
+}
+
 export function routeSvg(route: LatLng[]) {
   const size = 100;
   const p = projector([route], size, size, 6)!;
