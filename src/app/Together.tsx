@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Counter } from './Counter';
+import { Icon, type IconName } from './Icons';
 import { type Activity, sportGroup, totals } from './lib';
 
 /* Community milestones: cumulative, all-time, the club as one team. */
@@ -60,7 +61,10 @@ export function Together({ activities }: { activities: Activity[] }) {
           <path d="M30 60h60M60 30c-12 9-12 51 0 60M60 30c12 9 12 51 0 60" className="tg-globe" />
         </svg>
         <div>
-          <p className="tg-kicker" id="tg-title">Together, all time</p>
+          <p className="eyebrow" id="tg-title">
+            <Icon name="together" />
+            Together, all time
+          </p>
           <p className="tg-line">
             You’ve travelled{' '}
             <span className="tg-big">
@@ -77,25 +81,25 @@ export function Together({ activities }: { activities: Activity[] }) {
 
       <ul className="tg-marks">
         <Milestone
-          label="Distance"
+          icon="distance" label="Distance"
           headline={trip.done ? <>That’s {trip.done.done ?? trip.done.name} {times(kmTotal / trip.done.value)}.</> : <>Warming up.</>}
           next={trip.next && `Next: ${trip.next.name} · ${Math.round(trip.pct * 100)}%`}
           pct={trip.pct}
         />
         <Milestone
-          label="Climbing"
+          icon="climbing" label="Climbing"
           headline={climb.done ? <>You’ve climbed {climb.done.done ?? climb.done.name} {times(t.elevation / climb.done.value)}.</> : <>Every hill counts.</>}
           next={climb.next && `Next: ${climb.next.name} · ${Math.round(climb.pct * 100)}%`}
           pct={climb.pct}
         />
         <Milestone
-          label="Running"
+          icon="medal" label="Running"
           headline={marathons >= 1 ? <>{Math.floor(marathons)} marathons’ worth of running.</> : <>The first marathon is on its way.</>}
           next={`Next: marathon ${Math.floor(marathons) + 1} · ${Math.round((marathons % 1) * 100)}%`}
           pct={marathons % 1}
         />
         <Milestone
-          label="Time on the move"
+          icon="hourglass" label="Time on the move"
           headline={<>{days >= 1 ? `${days.toFixed(1)} days` : `${Math.round(t.time / 3600)} hours`} spent moving, together.</>}
           next={`${Math.round(t.count).toLocaleString('en-GB')} activities logged`}
           pct={null}
@@ -105,10 +109,13 @@ export function Together({ activities }: { activities: Activity[] }) {
   );
 }
 
-function Milestone({ label, headline, next, pct }: { label: string; headline: ReactNode; next: string | null; pct: number | null }) {
+function Milestone({ icon, label, headline, next, pct }: { icon: IconName; label: string; headline: ReactNode; next: string | null; pct: number | null }) {
   return (
     <li className="tg-mark">
-      <span className="tg-label">{label}</span>
+      <span className="eyebrow small-eyebrow">
+        <Icon name={icon} />
+        {label}
+      </span>
       <span className="tg-head">{headline}</span>
       {pct != null && (
         <span className="tg-bar" aria-hidden>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Counter } from './Counter';
 import { Together } from './Together';
+import { Icon, type IconName } from './Icons';
 import { ActivityTable } from './ActivityTable';
 import { type Basemap, MapView } from './MapView';
 import { Events } from './Events';
@@ -149,10 +150,10 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
       </section>
 
       <section className="stats" aria-label={`Totals for ${periodLabel}`}>
-        <Stat label="Distance" value={t.distance / 1000} decimals={1} unit="km" note={`${t.athletes} of ${data.club.memberCount} athletes active`} delay={0} />
-        <Stat label="Moving time" value={Math.round(t.time / 3600)} unit="hrs" note={t.count ? `${duration(t.time / t.count)} per activity` : '—'} delay={90} />
-        <Stat label="Elevation" value={Math.round(t.elevation)} unit="m" note={t.elevation >= 8849 ? `${(t.elevation / 8849).toFixed(1)}× Everest` : `${Math.round((t.elevation / 8849) * 100)}% of an Everest`} delay={180} />
-        <Stat label="Activities" value={t.count} unit="" note={t.count ? `${km(t.distance / t.count)} km average` : '—'} delay={270} />
+        <Stat icon="distance" label="Distance" value={t.distance / 1000} decimals={1} unit="km" note={`${t.athletes} of ${data.club.memberCount} athletes active`} delay={0} />
+        <Stat icon="time" label="Moving time" value={Math.round(t.time / 3600)} unit="hrs" note={t.count ? `${duration(t.time / t.count)} per activity` : '—'} delay={45} />
+        <Stat icon="elevation" label="Elevation" value={Math.round(t.elevation)} unit="m" note={t.elevation >= 8849 ? `${(t.elevation / 8849).toFixed(1)}× Everest` : `${Math.round((t.elevation / 8849) * 100)}% of an Everest`} delay={90} />
+        <Stat icon="activities" label="Activities" value={t.count} unit="" note={t.count ? `${km(t.distance / t.count)} km average` : '—'} delay={135} />
       </section>
 
       <Together activities={data.activities} />
@@ -238,11 +239,14 @@ function Dashboard({ data, base, events }: { data: ClubData; base: Basemap | nul
   );
 }
 
-function Stat({ label, value, decimals = 0, unit, note, delay }: { label: string; value: number; decimals?: number; unit: string; note: string; delay: number }) {
+function Stat({ icon, label, value, decimals = 0, unit, note, delay }: { icon: IconName; label: string; value: number; decimals?: number; unit: string; note: string; delay: number }) {
   const text = value.toLocaleString('en-GB', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return (
     <div className="panel stat">
-      <div className="stat-label">{label}</div>
+      <div className="eyebrow">
+        <Icon name={icon} />
+        {label}
+      </div>
       <div className="stat-value" role="text" aria-label={`${text} ${unit}`}>
         <Counter value={value} decimals={decimals} delay={delay} />
         {unit && <span className="unit">{unit}</span>}
